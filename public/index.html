@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrossPost Lite — post everywhere at once</title>
+<style>
+:root{--bg:#0f1115;--card:#191d24;--line:#2a303b;--text:#f2f4f8;--muted:#9aa4b2;--accent:#6c5cff;--ok:#2ecc71;--bad:#ff6b6b;--warn:#ffb84d}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:24px;margin:8px 0}h1 span{color:var(--accent)} .sub{color:var(--muted);margin:0 0 16px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+nav button,.btn{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;font-size:14px}
+nav button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn:disabled{opacity:.5}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+input,textarea,select{width:100%;background:#11141a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font-size:15px}
+textarea{min-height:84px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.row{grid-template-columns:1fr}}
+.platforms{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:6px}
+.plat{border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer;user-select:none}
+.plat.on{border-color:var(--accent);background:rgba(108,92,255,.12)} .plat b{display:block}.plat small{color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:6px}.dot.ok{background:var(--ok)}
+.msg{background:rgba(108,92,255,.15);border:1px solid var(--accent);padding:12px;border-radius:10px;margin:12px 0;display:none}
+.warn{background:rgba(255,184,77,.12);border:1px solid var(--warn);padding:12px;border-radius:10px;margin:12px 0;font-size:14px}
+.job{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}.job h3{margin:0 0 4px;font-size:16px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.badge.done{color:var(--ok);border-color:var(--ok)}.badge.failed{color:var(--bad);border-color:var(--bad)}
+.badge.scheduled,.badge.publishing,.badge.queued{color:var(--warn);border-color:var(--warn)}
+small{color:var(--muted)}a{color:#a99cff}.hidden{display:none}.acct{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+code{background:#11141a;padding:2px 6px;border-radius:6px;word-break:break-all}li{margin:7px 0;line-height:1.5}
+.check{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:14px}.check input{width:auto}
+</style></head><body><div class="wrap">
+<header><div><h1>CrossPost <span>Lite</span></h1><p class="sub">Upload once → YouTube · Facebook · Instagram · TikTok</p></div>
+<button class="btn hidden" id="logout">Log out</button></header>
+<div class="msg" id="msg"></div><div class="warn hidden" id="warn"></div>
+
+<div class="card hidden" id="loginCard"><h2>Admin login</h2>
+<label>Password (the ADMIN_PASSWORD you set on Render)</label>
+<input type="password" id="password" autocomplete="current-password">
+<p><button class="btn primary" id="loginBtn">Log in</button></p></div>
+
+<div id="app" class="hidden">
+<nav>
+<button data-tab="publish" class="on">Publish</button><button data-tab="queue">Queue &amp; history</button>
+<button data-tab="accounts">Accounts</button><button data-tab="guide">Guide</button>
+</nav>
+
+<section id="tab-publish"><div class="card">
+<label>Video file (best for publish now)</label>
+<input type="file" id="file" accept="video/mp4,video/quicktime,video/*">
+<label>…or public video URL (best for scheduling — direct .mp4 link, https)</label>
+<input id="videoUrl" placeholder="https://example.com/my-video.mp4">
+<div class="row"><div><label>Title (YouTube title / first line)</label><input id="title" placeholder="My new video"></div>
+<div><label>Schedule (leave empty = publish now)</label><input type="datetime-local" id="scheduleAt"></div></div>
+<label>Caption + hashtags</label><textarea id="caption" placeholder="Watch this! #shorts #reels"></textarea>
+<label>Post to</label><div class="platforms" id="platforms"></div>
+<div class="row"><div><label>Privacy</label><select id="privacy"><option value="public">Public</option><option value="private">Private (YouTube/TikTok)</option></select></div>
+<div><label>TikTok mode</label><select id="tiktokMode"><option value="direct">Direct post</option><option value="draft">Send to TikTok drafts</option></select></div></div>
+<label class="check"><input type="checkbox" id="testMode"> Test mode — simulate only, publish nothing (check scheduling works)</label>
+<p style="margin-top:18px"><button class="btn primary" id="submit" style="width:100%;padding:14px;font-size:16px">Publish / Schedule everywhere</button></p>
+<small id="submitNote"></small>
+</div></section>
+
+<section id="tab-queue" class="hidden"><div class="card"><h2 style="margin-top:0">Queue &amp; history</h2><div id="jobs">Loading…</div></div></section>
+
+<section id="tab-accounts" class="hidden"><div class="card"><h2 style="margin-top:0">Connected accounts</h2><div id="accounts"></div>
+<p><small>Facebook + Instagram connect together through Meta. Instagram must be a Business/Creator account linked to your Facebook Page.</small></p></div></section>
+
+<section id="tab-guide" class="hidden"><div class="card"><h2 style="margin-top:0">Setup guide (one time)</h2>
+<ol>
+<li><b>Deploy:</b> push this folder to GitHub → Render → New → Blueprint → pick repo. Set <code>ADMIN_PASSWORD</code> when asked.</li>
+<li><b>Keep schedules alive on free tier:</b> Render free sleeps after 15 min and wipes local files. Use a <b>public video URL</b> for scheduled posts, add free Supabase storage (see README), and ping <code>/api/cron?key=YOUR_CRON_SECRET</code> every 5 minutes with a free cron service (e.g. cron-job.org) to wake it.</li>
+<li><b>YouTube:</b> Google Cloud → enable YouTube Data API v3 → OAuth Web client → redirect URI <code id="cbYt"></code> → put client id/secret in Render env.</li>
+<li><b>Facebook + Instagram:</b> Meta for Developers → create app → Facebook Login → redirect URI <code id="cbMeta"></code> → app id/secret in Render env. Your own Page works in development mode; posting for other people needs Meta App Review.</li>
+<li><b>TikTok:</b> TikTok for Developers → app + Content Posting API → redirect URI <code id="cbTt"></code> → client key/secret in Render env. Until TikTok audits your app, direct posts stay <b>private</b> — or use “Send to TikTok drafts”.</li>
+<li>Then come back here → <b>Accounts</b> → connect each one → publish.</li>
+</ol><p><small>Full steps, env list and Supabase SQL are in README.md in the project.</small></p></div></section>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const PLATS=[['youtube','YouTube','Short / video'],['facebook','Facebook','Page Reel'],['instagram','Instagram','Reel'],['tiktok','TikTok','Video / draft']];
+let selected=new Set(PLATS.map(p=>p[0])), status=null;
+const msg=new URLSearchParams(location.search).get('msg');
+if(msg){$('msg').textContent=msg;$('msg').style.display='block';history.replaceState({},'',location.pathname+location.hash)}
+function show(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ PLATS&&['publish','queue','accounts','guide'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='queue')loadJobs();}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));
+if(location.hash==='#accounts')setTimeout(()=>show('accounts'),50);
+if(location.hash==='#guide')setTimeout(()=>show('guide'),50);
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+function renderPlatforms(){$('platforms').innerHTML=PLATS.map(([k,name,sub])=>{
+ const s=status?.[k];return `<div class="plat ${selected.has(k)?'on':''}" data-k="${k}"><b><span class="dot ${s?.connected?'ok':''}"></span>${name}</b><small>${sub}${s?.label?' · '+s.label:s?.connected?'':' · not connected'}</small></div>`}).join('');
+ document.querySelectorAll('.plat').forEach(el=>el.onclick=()=>{selected.has(el.dataset.k)?selected.delete(el.dataset.k):selected.add(el.dataset.k);renderPlatforms()})}
+function renderAccounts(){const rows=[
+ ['youtube','YouTube','/auth/youtube','youtube'],['facebook','Facebook Page','/auth/meta','meta'],
+ ['instagram','Instagram','/auth/meta','meta'],['tiktok','TikTok','/auth/tiktok','tiktok']];
+ $('accounts').innerHTML=rows.map(([k,name,href,group])=>{const s=status[k];return `<div class="acct"><div><b><span class="dot ${s.connected?'ok':''}"></span>${name}</b><br><small>${s.connected?(s.label||'Connected'):s.configured?'Not connected':'API keys not set in Render env yet'}</small></div>
+ <div>${s.connected?`<button class="btn" onclick="disconnect('${group}')">Disconnect</button>`:`<a class="btn primary" style="text-decoration:none" href="${href}">Connect</a>`}</div></div>`}).join('')
+ +(status.metaPages?.length>1?`<label>Facebook Page to post to</label><select onchange="selectPage(this.value)">${status.metaPages.map(p=>`<option value="${p.id}" ${p.selected?'selected':''}>${p.name}${p.igUsername?' · @'+p.igUsername:''}</option>`).join('')}</select>`:'')}
+async function disconnect(g){if(confirm('Disconnect?')){status=await api(`/api/accounts/${g}/disconnect`,{method:'POST'});renderAll()}}
+async function selectPage(id){status=await api('/api/accounts/meta/select',{method:'POST',body:JSON.stringify({pageId:id})});renderAll()}
+function renderAll(){renderPlatforms();renderAccounts();
+ const w=[];if(!status.passwordSet)w.push('⚠️ ADMIN_PASSWORD is not set — anyone with the link can use this app. Set it in Render env vars.');
+ if(status.storage==='local-file')w.push('⚠️ Storage is local-file: on Render free, scheduled jobs/files are wiped when the service sleeps. Add Supabase (README) + use video URLs for reliable scheduling.');
+ $('warn').innerHTML=w.join('<br>');$('warn').classList.toggle('hidden',!w.length)}
+async function load(){try{status=await api('/api/status');$('app').classList.remove('hidden');$('logout').classList.remove('hidden');renderAll()}
+ catch{$('loginCard').classList.remove('hidden')}}
+$('loginBtn').onclick=async()=>{try{await api('/api/login',{method:'POST',body:JSON.stringify({password:$('password').value})});
+ $('loginCard').classList.add('hidden');load()}catch(e){alert(e.message)}};
+$('logout').onclick=async()=>{await api('/api/logout',{method:'POST'});location.reload()};
+$('submit').onclick=async()=>{const btn=$('submit');btn.disabled=true;$('submitNote').textContent='';
+ try{let fileInfo={};const f=$('file').files[0];
+  if(f&&!$('videoUrl').value.trim()){$('submitNote').textContent='Uploading video…';
+   const r=await fetch(`/api/upload?name=${encodeURIComponent(f.name)}&type=${encodeURIComponent(f.type||'video/mp4')}`,{method:'POST',body:f});
+   const d=await r.json();if(!r.ok)throw new Error(d.error);fileInfo={fileId:d.fileId,fileName:d.name,fileType:d.mime}}
+  const when=$('scheduleAt').value;
+  const {job}=await api('/api/jobs',{method:'POST',body:JSON.stringify({title:$('title').value,caption:$('caption').value,
+   platforms:[...selected],videoUrl:$('videoUrl').value.trim()||undefined,...fileInfo,
+   scheduleAt:when?new Date(when).toISOString():undefined,privacy:$('privacy').value,
+   tiktokMode:$('tiktokMode').value,testMode:$('testMode').checked})});
+  $('submitNote').textContent=job.status==='scheduled'?'✅ Scheduled for '+new Date(job.scheduleAt).toLocaleString():'✅ Publishing started — check Queue.';
+  show('queue');
+ }catch(e){$('submitNote').textContent='❌ '+e.message}btn.disabled=false};
+async function loadJobs(){try{const {jobs}=await api('/api/jobs');
+ $('jobs').innerHTML=jobs.length?jobs.map(j=>`<div class="job"><h3>${(j.title||'Untitled').replace(/</g,'&lt;')} <span class="badge ${j.status}">${j.status}${j.testMode?' · test':''}</span></h3>
+ <small>${j.scheduleAt?'Scheduled: '+new Date(j.scheduleAt).toLocaleString()+' · ':''}Created ${new Date(j.createdAt).toLocaleString()}</small>
+ ${j.platforms.map(p=>{const r=j.results?.[p];return `<div><b>${p}</b>: ${r?r.status+(r.url&&r.url!=='#'?` — <a href="${r.url}" target="_blank">open</a>`:'')+(r.note?' · '+r.note:'')+(r.error?' · <span style="color:var(--bad)">'+r.error.replace(/</g,'&lt;')+'</span>':''):'waiting'}</div>`}).join('')}
+ <p><button class="btn" onclick="runJob('${j.id}')">Run / retry failed</button> <button class="btn" onclick="delJob('${j.id}')">Delete</button></p></div>`).join('')
+ :'<p><small>No posts yet. Publish your first video.</small></p>'}catch(e){$('jobs').textContent=e.message}}
+async function runJob(id){await api(`/api/jobs/${id}/run`,{method:'POST'});setTimeout(loadJobs,1500)}
+async function delJob(id){if(confirm('Delete this job?')){await api(`/api/jobs/${id}`,{method:'DELETE'});loadJobs()}}
+setInterval(()=>{if(!$('tab-queue').classList.contains('hidden'))loadJobs()},8000);
+$('cbYt').textContent=location.origin+'/auth/youtube/callback';
+$('cbMeta').textContent=location.origin+'/auth/meta/callback';
+$('cbTt').textContent=location.origin+'/auth/tiktok/callback';
+load();
+</script></body></html>

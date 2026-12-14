@@ -1,0 +1,1 @@
+{"description":"Publish/schedule one video to YouTube, Facebook, Instagram and TikTok. Zero dependencies, Render-free friendly.","engines":{"node":">=20"},"license":"MIT","main":"server.js","name":"crosspost-lite","scripts":{"start":"node server.js"},"version":"1.0.0"}
